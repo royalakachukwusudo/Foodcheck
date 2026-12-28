@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Food Check Nigeria</title>
+<meta name="claude:search" content="A food label checker for Nigerian shoppers. Paste an ingredient list to see which items are natural, processed, artificial or unclear, run through a packaging checklist, and open NAFDAC's verification page.">
+<style>
+:root{--bg:#f3f7f4;--card:#fff;--ink:#13261d;--mute:#53665c;--line:#cddbd2;--go:#0b6b43;--on:#fff;--n:#1d7a3e;--p:#8a5a00;--a:#b3261e;--u:#4d5b9e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a14;--card:#17251d;--ink:#e8f1eb;--mute:#a3b8ac;--line:#2e4438;--go:#5fd39a;--on:#07180f;--n:#6fd68c;--p:#f0bd55;--a:#ff8a80;--u:#aab6ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a14;--card:#17251d;--ink:#e8f1eb;--mute:#a3b8ac;--line:#2e4438;--go:#5fd39a;--on:#07180f;--n:#6fd68c;--p:#f0bd55;--a:#ff8a80;--u:#aab6ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.25rem}
+h1{font-size:2rem;line-height:1.1;margin:.5rem 0}
+h2{font-size:1.2rem;margin:2rem 0 .5rem}
+p{color:var(--mute);margin:.25rem 0 .75rem}
+textarea{width:100%;min-height:7rem;padding:.75rem;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button,.btn{display:inline-block;margin-top:.5rem;padding:.7rem 1.1rem;border:0;border-radius:8px;background:var(--go);color:var(--on);font:600 1rem system-ui,sans-serif;text-decoration:none}
+ul{list-style:none;padding:0}
+li{background:var(--card);border-left:6px solid var(--line);padding:.6rem .75rem;margin:.4rem 0}
+li small{display:block;color:var(--mute)}
+.Natural{border-color:var(--n)}.Processed{border-color:var(--p)}.Artificial{border-color:var(--a)}.Unclear{border-color:var(--u)}
+label{display:flex;gap:.6rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+input{width:1.2rem;height:1.2rem;flex:none;accent-color:var(--go)}
+</style>
+</head>
+<body>
+<main>
+<h1>Food Check Nigeria</h1>
+<p>Read the label before you buy. This app can't prove a product is genuine, but it can help you spot questions.</p>
+
+<h2>Check ingredients</h2>
+<p>Type or paste the list from the pack, separated by commas.</p>
+<textarea id="in" aria-label="Ingredient list" placeholder="Sugar, citric acid, tartrazine, flavouring"></textarea>
+<button id="go">Check ingredients</button>
+<p id="sum" aria-live="polite"></p>
+<ul id="out"></ul>
+
+<h2>Check the pack</h2>
+<p>Tick what you can see.</p>
+<div id="list"></div>
+<p id="score" aria-live="polite"></p>
+
+<h2>Check the NAFDAC number</h2>
+<p>Enter the number on NAFDAC's page, then confirm that the product name and maker match your pack. A match does not rule out a copied number.</p>
+<a class="btn" href="https://registration.nafdac.gov.ng" target="_blank" rel="noopener">Open NAFDAC verification</a>
+<p>To report a suspicious product, contact NAFDAC on 0800-1-623322.</p>
+</main>
+<script>
+const DB=[
+["Artificial",["tartrazine","e102","sunset yellow","e110","allura red","e129","brilliant blue","e133","carmoisine","azorubine","e122","ponceau","e124","aspartame","e951","sucralose","e955","saccharin","e954","acesulfame","e950","bha","e320","bht","e321","tbhq","e319","artificial","ethyl vanillin"],"Made synthetically."],
+["Processed",["citric acid","e330","monosodium glutamate","msg","e621","xanthan","e415","lactic acid","e270","glucose syrup","corn syrup","modified starch","maltodextrin","hydrogenated","sodium benzoate","e211","potassium sorbate","e202","sodium metabisulphite","e223","caramel colour","caramel color"],"Manufactured by fermentation or chemical processing, even if the starting material is natural."],
+["Unclear",["flavour","flavor","colour","color","vitamin","ascorbic acid","lecithin","emulsifier","stabiliser","stabilizer","preservative","antioxidant","thickener","sweetener","vanillin","beta carotene"],"Can come from natural or synthetic sources. The name alone doesn't say which."],
+["Natural",["water","sugar","salt","milk","egg","wheat","flour","rice","maize","corn","soya","soy","cocoa","tomato","pepper","onion","garlic","ginger","palm oil","vegetable oil","groundnut","honey","yeast","cassava","millet","sorghum","fruit","starch","spices","curcumin","paprika"],"Comes from a plant, animal or mineral source, though it may be refined."]
+];
+const has=(s,k)=>new RegExp("(^|[^a-z0-9])"+k+"(e?s)?($|[^a-z0-9])").test(s);
+function classify(item){
+  const s=item.toLowerCase().replace(/\be[\s-]+(?=\d)/g,"e");
+  if(/nature[ -]identical/.test(s))return["Artificial","Made synthetically to match a natural compound."];
+  if(/natural (flavou?r|colou?r)/.test(s))return["Natural","The label declares a natural source. This app can't confirm it."];
+  for(const [type,keys,why] of DB) if(keys.some(k=>has(s,k)))return[type,why];
+  return["Unclear","Not in this app's list yet."];
+}
+document.getElementById("go").onclick=()=>{
+  const items=document.getElementById("in").value.split(/[,;\n()\[\]]+/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean);
+  const out=document.getElementById("out"),count={};
+  out.textContent="";
+  for(const item of items){
+    const [type,why]=classify(item);
+    count[type]=(count[type]||0)+1;
+    const li=document.createElement("li"),b=document.createElement("strong"),sm=document.createElement("small");
+    li.className=type;b.textContent=item+": "+type;sm.textContent=why;
+    li.append(b,sm);out.append(li);
+  }
+  document.getElementById("sum").textContent=items.length?Object.entries(count).map(([k,v])=>v+" "+k.toLowerCase()).join(", ")+". “Artificial” does not mean fake or unsafe.":"Enter at least one ingredient.";
+};
+const Q=["NAFDAC registration number is printed","Manufacturer’s name and address are printed","Production and expiry dates are clear and not altered","Seal and packaging are intact","Spelling, logo and colours look right","Price is not suspiciously low"];
+const list=document.getElementById("list");
+for(const q of Q){const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";l.append(c,q);list.append(l)}
+list.onchange=()=>{
+  const left=Q.length-list.querySelectorAll(":checked").length;
+  document.getElementById("score").textContent=left?left+" not ticked yet. If any of these fail, be careful and verify before using.":"All six look fine. Still verify the NAFDAC number.";
+};
+</script>
+</body>
+</html>
